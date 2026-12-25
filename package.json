@@ -1,0 +1,29 @@
+{
+  "name": "private-video-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test server/tracking.test.js",
+    "server": "node server/index.js",
+    "db:migrate": "node server/migrate.js",
+    "admin:create": "node server/scripts/create-admin.js",
+    "cleanup": "node server/scripts/cleanup.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "lucide-react": "0.468.0",
+    "pg": "^8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.1"
+  }
+}
