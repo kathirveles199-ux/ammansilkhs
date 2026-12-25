@@ -9,6 +9,7 @@ import { mergeIntervals, watchedRangeFromEvent } from './tracking.js';
 import { createDirectUpload, makeVideoPrivate, getVideo, createPlaybackToken, deleteStreamVideo, playerUrl } from './cloudflare.js';
 
 const COOKIE = 'vp_session';
+const loginFailures = new Map();
 const EVENT_TYPES = ['play', 'pause', 'heartbeat', 'seeking', 'seeked', 'ended', 'visibility_hidden'];
 
 function csvCell(value) {
@@ -99,10 +100,24 @@ export async function buildApp({ pool, cfg, clock = () => new Date(), logger = f
     } },
   }, async (req, reply) => {
     const email = req.body.email.trim().toLowerCase();
+    const nowMs = clock().getTime();
+    const attemptKey = req.ip + ':' + email;
+    const previousAttempt = loginFailures.get(attemptKey);
+    if (previousAttempt?.blockedUntil && previousAttempt.blockedUntil > nowMs) {
+      return sendError(reply, 429, 'loginThrottled', 'Too many unsuccessful attempts. Please try again in 15 minutes.');
+    }
     const { rows: [user] } = await pool.query('select * from vp_users where lower(email) = $1 and active = true', [email]);
     if (!user || !(await verifyPassword(req.body.password, user.password_hash))) {
+      const withinWindow = previousAttempt && nowMs - previousAttempt.firstAttempt < 15 * 60 * 1000;
+      const count = withinWindow ? previousAttempt.count + 1 : 1;
+      loginFailures.set(attemptKey, {
+        firstAttempt: withinWindow ? previousAttempt.firstAttempt : nowMs,
+        count,
+        blockedUntil: count >= 8 ? nowMs + 15 * 60 * 1000 : null,
+      });
       return sendError(reply, 401, 'invalidLogin', 'Email or password is incorrect.');
     }
+    loginFailures.delete(attemptKey);
     if (user.role === 'viewer' && cfg.appExpiresAt && clock() >= cfg.appExpiresAt) {
       return sendError(reply, 410, 'portalExpired', 'This private viewing period has ended.');
     }
@@ -129,7 +144,7 @@ export async function buildApp({ pool, cfg, clock = () => new Date(), logger = f
 
   app.get('/api/admin/overview', { preHandler: adminOnly }, async () => {
     const [viewers, videos, watches] = await Promise.all([
-      pool.query("select count(*)::int as count from vp_users where role = 'viewer' and active = true and active = true"),
+      pool.query("select count(*)::int as count from vp_users where role = 'viewer' and active = true"),
       pool.query("select count(*)::int as count, count(*) filter (where status = 'ready')::int as ready from vp_videos"),
       pool.query('select coalesce(sum(end_second - start_second), 0)::bigint as seconds from vp_watch_intervals'),
     ]);
@@ -183,6 +198,13 @@ export async function buildApp({ pool, cfg, clock = () => new Date(), logger = f
     preHandler: adminBeforeExpiry,
     schema: { body: { type: 'object', additionalProperties: false, required: ['active'], properties: { active: { type: 'boolean' } } } },
   }, async (req, reply) => {
+    if (req.body.active) {
+      const { rows: [count] } = await pool.query(
+        "select count(*)::int as count from vp_users where role='viewer' and active=true and id <> $1",
+        [req.params.id],
+      );
+      if (count.count >= 3) return sendError(reply, 409, 'viewerLimit', 'Only three viewers can be active at once.');
+    }
     const { rows: [viewer] } = await pool.query(
       "update vp_users set active = $1 where id = $2 and role = 'viewer' returning id,name,email,active",
       [req.body.active, req.params.id],

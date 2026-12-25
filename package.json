@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test server/tracking.test.js",
+    "test": "node --test server/*.test.js",
     "server": "node server/index.js",
     "db:migrate": "node server/migrate.js",
     "admin:create": "node server/scripts/create-admin.js",

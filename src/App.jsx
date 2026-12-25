@@ -253,11 +253,11 @@ function ViewersPage({ viewers, onCreated, onToggle, busy }) {
   const activeCount = viewers.filter((v) => v.active).length;
   return (
     <>
-      <PageHeading eyebrow="AUTHORISED PEOPLE" title="Viewers" description="Create individual accounts and control who can access the videos." action={<span className="account-counter"><Users size={15} /> {activeCount} of 3 active accounts</span>} />
+      <PageHeading eyebrow="AUTHORISED PEOPLE" title="Viewers" description="Create individual accounts and control who can access the videos." action={<span className="account-counter"><Users size={15} /> {activeCount} active · {viewers.length}/3 accounts</span>} />
       <div className="viewer-layout">
         <section className="panel viewer-create">
           <div className="panel-heading"><div><h2>Add a viewer</h2><p>Share credentials with that person privately.</p></div><UserPlus size={19} /></div>
-          {activeCount >= 3 ? <div className="limit-state"><ShieldCheck size={20} /><b>Viewer limit reached</b><p>This portal is configured for three viewer accounts. Deactivate or remove an account before adding another.</p></div> :
+          {viewers.length >= 3 ? <div className="limit-state"><ShieldCheck size={20} /><b>Viewer limit reached</b><p>This portal allows three viewer accounts in total. You can deactivate or reactivate existing accounts below.</p></div> :
             <form className="stack-form" onSubmit={submit}>
               <label>Full name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Viewer's name" maxLength={100} required /></label>
               <label>Email address<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" maxLength={254} required /></label>

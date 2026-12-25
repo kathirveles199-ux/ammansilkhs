@@ -52,7 +52,13 @@ export async function getVideo(cfg, uid) {
 }
 
 export async function createPlaybackToken(cfg, uid) {
-  const result = await request(cfg, '/accounts/' + cfg.cfAccountId + '/stream/' + encodeURIComponent(uid) + '/token', { method: 'POST' });
+  // Portal videos are limited to two hours; a four-hour token covers a complete session,
+  // including pauses, while remaining well inside Stream's 24-hour maximum.
+  const exp = Math.floor(Date.now() / 1000) + 4 * 60 * 60;
+  const result = await request(cfg, '/accounts/' + cfg.cfAccountId + '/stream/' + encodeURIComponent(uid) + '/token', {
+    method: 'POST',
+    body: JSON.stringify({ exp }),
+  });
   return result.token;
 }
 
