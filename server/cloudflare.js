@@ -19,7 +19,10 @@ async function request(cfg, path, options = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success === false) {
     const detail = data.errors?.map((item) => item.message).filter(Boolean).join('; ');
-    throw new Error(detail || 'Cloudflare Stream request failed (' + response.status + ').');
+    const error = new Error(detail || 'Cloudflare Stream request failed (' + response.status + ').');
+    error.status = response.status;
+    error.apiErrors = data.errors ?? [];
+    throw error;
   }
   return data.result;
 }
@@ -68,7 +71,13 @@ export async function createPlaybackToken(cfg, uid, now = new Date()) {
 }
 
 export async function deleteStreamVideo(cfg, uid) {
-  return request(cfg, '/accounts/' + cfg.cfAccountId + '/stream/' + encodeURIComponent(uid), { method: 'DELETE' });
+  try {
+    return await request(cfg, '/accounts/' + cfg.cfAccountId + '/stream/' + encodeURIComponent(uid), { method: 'DELETE' });
+  } catch (error) {
+    // Cleanup can safely be retried after a partial success or overlapping scheduled run.
+    if (error.status === 404) return { deleted: true, alreadyDeleted: true };
+    throw error;
+  }
 }
 
 export function playerUrl(cfg, token) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { buildApp } from './app.js';
-import { playbackTokenExpiry } from './cloudflare.js';
+import { playbackTokenExpiry, deleteStreamVideo } from './cloudflare.js';
 
 test('API starts, serves the built portal and rejects unauthenticated sessions', async (t) => {
   const app = await buildApp({
@@ -86,4 +86,22 @@ test('signed playback tokens never outlive the temporary portal', () => {
     playbackTokenExpiry({ appExpiresAt: new Date('2026-12-25T20:00:00+05:30') }, now),
     fourHours,
   );
+});
+
+test('video cleanup treats an already-removed Stream asset as complete', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ success: false, errors: [{ message: 'Video not found' }] }),
+    { status: 404, headers: { 'Content-Type': 'application/json' } },
+  );
+  try {
+    const result = await deleteStreamVideo({
+      cfAccountId: 'test-account',
+      cfApiToken: 'test-token',
+      cfCustomerCode: 'test-code',
+    }, 'already-removed');
+    assert.deepEqual(result, { deleted: true, alreadyDeleted: true });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
