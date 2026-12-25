@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { buildApp } from './app.js';
+import { playbackTokenExpiry } from './cloudflare.js';
 
 test('API starts, serves the built portal and rejects unauthenticated sessions', async (t) => {
   const app = await buildApp({
@@ -71,4 +72,18 @@ test('repeated invalid login attempts are throttled', async (t) => {
   });
   assert.equal(throttled.statusCode, 429);
   assert.equal(throttled.json().code, 'loginThrottled');
+});
+
+test('signed playback tokens never outlive the temporary portal', () => {
+  const now = new Date('2026-12-25T10:00:00+05:30');
+  const fourHours = Math.floor(now.getTime() / 1000) + 4 * 60 * 60;
+  const portalEnd = new Date('2026-12-25T11:00:00+05:30');
+  assert.equal(
+    playbackTokenExpiry({ appExpiresAt: portalEnd }, now),
+    Math.floor(portalEnd.getTime() / 1000),
+  );
+  assert.equal(
+    playbackTokenExpiry({ appExpiresAt: new Date('2026-12-25T20:00:00+05:30') }, now),
+    fourHours,
+  );
 });

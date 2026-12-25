@@ -51,10 +51,15 @@ export async function getVideo(cfg, uid) {
   return request(cfg, '/accounts/' + cfg.cfAccountId + '/stream/' + encodeURIComponent(uid));
 }
 
-export async function createPlaybackToken(cfg, uid) {
-  // Portal videos are limited to two hours; a four-hour token covers a complete session,
-  // including pauses, while remaining well inside Stream's 24-hour maximum.
-  const exp = Math.floor(Date.now() / 1000) + 4 * 60 * 60;
+export function playbackTokenExpiry(cfg, now = new Date()) {
+  // Cover a complete two-hour video with pause allowance, but never outlive portal expiry.
+  const sessionExpiry = Math.floor(now.getTime() / 1000) + 4 * 60 * 60;
+  const portalExpiry = Math.floor(cfg.appExpiresAt.getTime() / 1000);
+  return Math.min(sessionExpiry, portalExpiry);
+}
+
+export async function createPlaybackToken(cfg, uid, now = new Date()) {
+  const exp = playbackTokenExpiry(cfg, now);
   const result = await request(cfg, '/accounts/' + cfg.cfAccountId + '/stream/' + encodeURIComponent(uid) + '/token', {
     method: 'POST',
     body: JSON.stringify({ exp }),

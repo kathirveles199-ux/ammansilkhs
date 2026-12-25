@@ -215,7 +215,7 @@ export async function buildApp({ pool, cfg, clock = () => new Date(), logger = f
   });
 
   async function refreshVideoStatus(video) {
-    if (video.status !== 'processing') return video;
+    if (!['processing', 'uploading'].includes(video.status)) return video;
     try {
       const remote = await getVideo(cfg, video.cloudflare_uid);
       const status = remote.readyToStream ? 'ready' : (remote.status?.state === 'error' ? 'error' : 'processing');
@@ -327,7 +327,7 @@ export async function buildApp({ pool, cfg, clock = () => new Date(), logger = f
       [req.params.id, req.user.id],
     );
     if (!video) return sendError(reply, 404, 'notAvailable', 'This video is not assigned to your account or is not ready.');
-    const token = await createPlaybackToken(cfg, video.cloudflare_uid);
+    const token = await createPlaybackToken(cfg, video.cloudflare_uid, clock());
     const sessionId = crypto.randomUUID();
     await pool.query('insert into vp_play_sessions(id,user_id,video_id) values($1,$2,$3)', [sessionId, req.user.id, video.id]);
     const { rows: [progress] } = await pool.query(
